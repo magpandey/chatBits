@@ -5,6 +5,8 @@ import {
     generateRefreshToken
 } from "../utils/token.js";
 
+import crypto from 'crypto'
+
 const registerUser = async (req, res) => {
     try {
         const { username, email, password } = req.body;
@@ -91,18 +93,41 @@ const loginUser = async (req, res) => {
         const accessToken = generateAccessToken(user);
         const refreshToken = generateRefreshToken(user);
 
+
+        const hashedRefreshToken = crypto
+    .createHash("sha256")
+    .update(refreshToken)
+    .digest("hex");
+
+        user.refreshToken = hashedRefreshToken;
+        await user.save({ validateBeforeSave: false });
+
+        const cookieOptions = {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict"
+};
+
+    res.cookie("accessToken", accessToken, {
+        ...cookieOptions,
+        maxAge: 15 * 60 * 1000
+});
+
+    res.cookie("refreshToken", refreshToken, {
+        ...cookieOptions,
+        maxAge: 7 * 24 * 60 * 60 * 1000
+});
+
         return res.status(200).json({
-            success: true,
-            message: "Login successful",
-            accessToken,
-            refreshToken,
-            user: {
-                id: user._id,
-                username: user.username,
-                email: user.email,
-                profilePic: user.profilePic
-            }
-        });
+        success: true,
+        message: "Login successful",
+        user: {
+            id: user._id,
+            username: user.username,
+            email: user.email,
+            profilePic: user.profilePic
+    }
+});
 
     } catch (error) {
         console.error("Login error:", error);
@@ -114,7 +139,44 @@ const loginUser = async (req, res) => {
     }
 };
 
+
+const logoutUser = async (req, res) => {
+    try {
+        const user = await User.findById(req.user._id)
+            .select("+refreshToken");
+
+        if (user) {
+            user.refreshToken = null;
+            await user.save({ validateBeforeSave: false });
+        }
+
+        const cookieOptions = {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "strict"
+        };
+
+        res.clearCookie("accessToken", cookieOptions);
+        res.clearCookie("refreshToken", cookieOptions);
+
+        return res.status(200).json({
+            success: true,
+            message: "Logged out successfully"
+        });
+
+    } catch (error) {
+        console.error("Logout error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+
 export {
     registerUser,
-    loginUser
+    loginUser,
+    logoutUser
 };
