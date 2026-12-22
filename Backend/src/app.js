@@ -20,6 +20,11 @@ app.use(express.json({
 
 app.use(cookieParser());
 
+
+import authRoutes from "./routes/auth.route.js";
+
+app.use("/api/v1/auth", authRoutes);
+
 // Start server only after MongoDB connects
 const startServer = async () => {
     try {
