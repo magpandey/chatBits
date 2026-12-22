@@ -1,28 +1,38 @@
-import express from "express"
-import authRoute from "../routes/user.js"
-import messageRoute from "../routes/message.js"
-import { connectDb } from "./db/index.js"
-import cookieParser from "cookie-parser"
-const app  = express()
+
+import express from "express";
+import { connectDb } from "./db/index.js";
+import cookieParser from "cookie-parser";
+import cors from "cors";
+
+import dotenv from "dotenv";
+dotenv.config();
+
+const app = express();
 
 app.use(cors({
     origin: "*",
-    credentils: true
-}))
+    credentials: true
+}));
 
 app.use(express.json({
     limit: "15kb"
-}))
+}));
 
-app.use(cookieParser())
+app.use(cookieParser());
 
+// Start server only after MongoDB connects
+const startServer = async () => {
+    try {
+        await connectDb();
 
-app.use("/api/user",userRoute)
+        app.listen(5000, () => {
+            console.log("Server running on port 5000");
+        });
 
-app.use("api/message",messageRoute)
+    } catch (error) {
+        console.error("Failed to start server:", error);
+        process.exit(1);
+    }
+};
 
-app.listen(5000,() => {
-    console.log(`server is running on Port 5000`)
-})
-
-connectDb();
+startServer();
